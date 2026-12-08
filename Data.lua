@@ -1,23 +1,25 @@
 -- OOP wrapper for slurped in data processing. Allows definition of some basic functions and removes the need to handle 1-indexing math.
 
-local Bitwise = require("LuaDS.Bitwise")
-local Error = require("LuaDS.Error")
-local Class = require("LuaDS.Class")
+local Error = require("LuaDS.Error").Error
+local Class = require("LuaDS.Class").Class
 
 local Data = Class:extend()
 
-function Data:new(bytes, start_offset, end_offset)
+function Data:init(bytes, start_offset, end_offset)
     if not bytes then
         Error("Data:new() requires bytes.")
     end
-
     start_offset = start_offset or 0
     end_offset = end_offset or #bytes
     if start_offset > end_offset or end_offset > #bytes then
         Error("Error in Data:new: start=%d, end=%d, #bytes=%d", start_offset, end_offset, #bytes)
     end
 
-    return setmetatable({raw = bytes, start_offset = start_offset, end_offset = end_offset}, self)
+    self.raw = bytes
+    self.start_offset = start_offset
+    self.end_offset = end_offset
+
+    return self
 end
 
 function Data:blank(size)
@@ -45,7 +47,7 @@ function Data:len()
 end
 
 function Data:access_check(addr, length)
-    if (addr + length > self.end_offset - self.start_offset) then
+    if (addr < 0 or addr + length > self.end_offset - self.start_offset) then
         Error("Out-of-context error in Data handling: addr=%d, length=%d, window size=%d", addr, length, self.end_offset - self.start_offset)
     end
 end
@@ -59,17 +61,13 @@ function Data:read(addr, length)
     end
     return ret
 end
-function Data:readbits(addr, bit_start, bit_end)
-    local read_size = math.ceil(bit_end / 8)
-    self:access_check(addr, read_size)
-    local read = self:read(addr, read_size)
-    read = read % (2 ^ bit_end)
-    read = math.floor(read / (2 ^ bit_start))
-    return read
-end
 function Data:readbyterange(addr, length) -- Length is number of bytes. Returns a 1-indexed table of the bytes in the range. Included more for completeness than any actual utility.    if (addr + length > self.end_offset - self.start_offset) then
     self:access_check(addr, length)
-    return {unpack(self.raw, self.start_offset + addr + 1, self.start_offset + addr + length)} -- Deprecated in later versions of Lua, but Desmume stands for Dinosaur Emulator Smume, so we're on 5.1.
+    local ret = {}
+    for i = 1, length do
+        ret[i] = self.raw[self.start_offset + addr + i]
+    end
+    return ret
 end
 
 function Data:write(addr, length, val)
@@ -79,24 +77,19 @@ function Data:write(addr, length, val)
         val = math.floor(val / 0x100)
     end
 end
-function Data:writebits(addr, bit_start, bit_end, value)
-    local write_size = math.ceil(bit_end / 8)
-    self:access_check(addr, write_size)
-    local width = bit_end - bit_start
-
-    local old = self:read(addr, write_size)
-    local mask = ((2 ^ width) - 1) * (2 ^ bit_start)
-    local cleared = old - Bitwise.band(old, mask)
-
-    value = value % (2 ^ width)
-    value = value * (2 ^ bit_start)
-    self:write(addr, write_size, Bitwise.bor(cleared, value))
-end
 function Data:writebyterange(addr, byte_table)
     self:access_check(addr, #byte_table)
     for i, val in ipairs(byte_table) do
         self.raw[self.start_offset + addr + i] = val
     end
+end
+
+function Data:copy()
+    local t = {}
+    for i = 0, self:len() - 1 do
+        t[i + 1] = self:read(i, 1)
+    end
+    return Data:new(t)
 end
 
 function Data.deep_copy(orig, memo)
@@ -161,4 +154,6 @@ function Data:write_to_memory(addr, write_start, write_end)
     return true
 end
 
-return Data
+return {
+    Data = Data,
+}

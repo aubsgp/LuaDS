@@ -3,7 +3,7 @@ Class.__index = Class
 
 function Class:extend()
     local NewClass = {}
-    NewClass.__super = self
+    NewClass._super = self
 
     -- First, copy over all metamethods directly. 
     -- These will not get recursively searched for, so they need to be in the class itself, for all instances to have access.
@@ -36,7 +36,7 @@ function Class:is_subclass_of(ancestor)
         if class == ancestor then
             return true
         end
-        class = rawget(class, "__super")
+        class = rawget(class, "_super")
     end
 
     return false
@@ -47,4 +47,6 @@ function Class:is_instance_of(ancestor)
     return class ~= nil and Class.is_subclass_of(class, ancestor)
 end
 
-return Class
+return {
+    Class = Class,
+}

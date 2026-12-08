@@ -2,9 +2,9 @@
 -- OOP wrapper for dynamic memory address pointer chasing. Each address is a node, and each node has at least one edge relating it to at least one other node. 
 -- If multiple "parent" nodes exist, the node will return nil if the addresses of the parents do not resolve to the same value. This is to more robustly detect corruption and unstable memory.
 
-local Class = require("LuaDS.Class")
-local Queue = require("LuaDS.Queue")
-local Data = require("LuaDS.Data")
+local Class = require("LuaDS.Class").Class
+local Data = require("LuaDS.Data").Data
+local Queue = require("LuaDS.DataStructures").Queue
 
 local MemNode = Class:extend()
 MemNode.cache = {}
@@ -78,9 +78,11 @@ function MemNode:add_to_graph(graph)
         graph.seen[self] = true
     end
 
-    if MemNode.cache[self] ~= nil or self.parents[1][1] == nil then -- If we are a root node, or have been cached via a previous get_address() call this frame (and should be treated as a root node)
-        MemNode.cache[self] = MemNode.cache[self] or self.parents[1][2] -- cache our address (if not already cached), add ourselves to the queue and return. There are no edges to add here.
-        graph.queue:add(self)
+    if self.parents[1][1] == nil or MemNode.cache[self] ~= nil then -- If we are a root node, or have been cached via a previous get_address() call this frame (and should be treated as a root node)
+        if MemNode.cache[self] == nil then -- If uncached, cache our address. There are no edges to add here.
+            MemNode.cache[self] = MemNode.cache[self] or self.parents[1][2]
+        end
+        graph.queue:add(self) -- Add ourselves to the queue and return.
         return
     end
 
@@ -223,7 +225,7 @@ function MemNode:write(offset, size, val)
     end
     local data = Data:blank(size)
     data:write(0, size, val)
-    data:write_to_memory(addr + offset, 0, size)
+    return data:write_to_memory(addr + offset, 0, size)
 end
 
 function MemNode:writebyterange(offset, bytes)
@@ -241,4 +243,6 @@ function MemNode:writebyterange(offset, bytes)
     return true
 end
 
-return MemNode
+return {
+    MemNode = MemNode,
+}
