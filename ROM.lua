@@ -1,4 +1,4 @@
-local Class = require("LuaDS.Class")
+local Class = require("deps.LuaDS.Class")
 
 local ROM = Class:extend()
 

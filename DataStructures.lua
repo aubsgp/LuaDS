@@ -1,8 +1,8 @@
 
 
-local Error = require("LuaDS.Error").Error
-local Class = require("LuaDS.Class").Class
-local Data = require("LuaDS.Data").Data
+local Error = require("deps.LuaDS.Error").Error
+local Class = require("deps.LuaDS.Class").Class
+local Data = require("deps.LuaDS.Data").Data
 
 local Array = Class:extend()
 

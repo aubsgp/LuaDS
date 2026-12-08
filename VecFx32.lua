@@ -1,8 +1,8 @@
 -- Coordinates as Fx32 (fixed point 32-bit) values. 1 bit for the sign, then 19 bits for the integer portion, then 12 decimal bits. Graphics coordinates use these in the game's engine.
 -- Note that each tile is 16 (=2^4) pixels.
-local Data = require("LuaDS.Data").Data
-local Mirror = require("LuaDS.Mirror").Mirror
-local Fx32 = require("LuaDS.Primitives").Fx32
+local Data = require("deps.LuaDS.Data").Data
+local Mirror = require("deps.LuaDS.Mirror").Mirror
+local Fx32 = require("deps.LuaDS.Primitives").Fx32
 
 local VecFx32 = Mirror:struct({
     Fx32, "x",

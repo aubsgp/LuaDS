@@ -5,10 +5,10 @@
 -- The static dict serves as the blueprint for how we access and modify the mirror's variables. 
 -- Ideally, we should be able to auto-generate the dict from a copy/paste of the class's definition, maybe via a python script? I'll think about it.
 
-local Error = require("LuaDS.Error").Error
-local Class = require("LuaDS.Class").Class
-local Data = require("LuaDS.Data").Data
-local OrderedTable = require("LuaDS.DataStructures").OrderedTable
+local Error = require("deps.LuaDS.Error").Error
+local Class = require("deps.LuaDS.Class").Class
+local Data = require("deps.LuaDS.Data").Data
+local OrderedTable = require("deps.LuaDS.DataStructures").OrderedTable
 
 local Mirror = Class:extend()
 

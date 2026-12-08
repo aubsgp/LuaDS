@@ -1,4 +1,4 @@
-local Array = require("LuaDS.DataStructures").Array
+local Array = require("deps.LuaDS.DataStructures").Array
 
 local Primitives = {}
 

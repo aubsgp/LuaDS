@@ -1,7 +1,7 @@
 -- OOP wrapper for slurped in data processing. Allows definition of some basic functions and removes the need to handle 1-indexing math.
 
-local Error = require("LuaDS.Error").Error
-local Class = require("LuaDS.Class").Class
+local Error = require("deps.LuaDS.Error").Error
+local Class = require("deps.LuaDS.Class").Class
 
 local Data = Class:extend()
 
