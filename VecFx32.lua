@@ -2,12 +2,12 @@
 -- Note that each tile is 16 (=2^4) pixels.
 local Data = require("deps.LuaDS.Data").Data
 local Mirror = require("deps.LuaDS.Mirror").Mirror
-local Fx32 = require("deps.LuaDS.Primitives").Fx32
+local fx32 = require("deps.LuaDS.Primitives").fx32
 
 local VecFx32 = Mirror:struct({
-    Fx32, "x",
-    Fx32, "y",
-    Fx32, "z",
+    fx32, "x",
+    fx32, "y",
+    fx32, "z",
 })
 
 function VecFx32:blank()

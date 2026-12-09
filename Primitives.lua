@@ -1,4 +1,6 @@
-local Array = require("deps.LuaDS.DataStructures").Array
+local DataStructures = require("deps.LuaDS.DataStructures")
+local Array = DataStructures.Array
+local Matrix = DataStructures.Matrix
 
 local Primitives = {}
 
@@ -87,7 +89,7 @@ function Primitives._fxn(size, one, signed)
     return fxn_cache[key]
 end
 
-Primitives.Fx32 = Primitives._fxn(4, 2 ^ 12, true)
+Primitives.fx32 = Primitives._fxn(4, 2 ^ 12, true)
 
 ------------------
 -- BITFIELD
@@ -130,7 +132,7 @@ function Bitfield.plain(val)
 end
 
 local bitfield_cache = {}
-function Primitives._bits(start_bit, end_bit)
+function Primitives.bits(start_bit, end_bit)
     end_bit = end_bit or start_bit + 1
     local key = start_bit + (1 / end_bit)
     if not bitfield_cache[key] then
@@ -175,7 +177,7 @@ Primitives.BOOL = Primitives._bool(4) -- rather disgustingly, the nitro architec
 -- UNION
 ------------------
 
-function Primitives._union(fields)
+function Primitives.union(fields)
     fields.SIZE = 0
     fields.ALIGNMENT = 1
     for i = 1, #fields, 2 do
@@ -193,16 +195,16 @@ function Primitives._union(fields)
 end
 
 ------------------
--- ARRAY
+-- ARRAY / MATRIX
+-- included for readability more than because anything novel has to happen here.
 ------------------
 
-local array_cache = {}
-function Primitives._array(length, entry_type)
-    local key = tostring(length) .. ":" .. tostring(entry_type)
-    if not array_cache[key] then
-        array_cache[key] = Array:extend(length, entry_type)
-    end
-    return array_cache[key]
+function Primitives.array(length, entry_type)
+    return Array:extend(length, entry_type)
+end
+
+function Primitives.matrix(rows, cols, entry_type)
+    return Matrix:extend(rows, cols, entry_type)
 end
 
 return Primitives
