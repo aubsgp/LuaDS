@@ -1,6 +1,5 @@
-local DataStructures = require("deps.LuaDS.DataStructures")
-local Array = DataStructures.Array
-local Matrix = DataStructures.Matrix
+local DataClass = require("DataClass")
+local Error = require("Error")
 
 local Primitives = {}
 
@@ -195,16 +194,206 @@ function Primitives.union(fields)
 end
 
 ------------------
--- ARRAY / MATRIX
--- included for readability more than because anything novel has to happen here.
+-- ARRAYS
+-- Allows defining of arbitrary array types. 
+-- Idea: Array:extend(n, type) is a class corresponding to an array of n entries, where each entry is of the specified type.
+-- Then, Array:extend(n, type):new() creates an array that is n * size(type) bytes long, split into size(type) chunks.
+-- Because of how metatables work, this is more space-efficient than having a single array class that every kind of array instantiates. 
+-- Intuitively, two 4-u32 matrices can both point to the same metatable rather than each storing their own info.
 ------------------
 
-function Primitives.array(length, entry_type)
+local Array = DataClass:extend()
+
+function Array:__index(key)
+    local class = getmetatable(self)
+    if type(key) == "number" then
+        if not key or (type(key) == "number" and (key >= class.LENGTH or key < 0 or key % 1 ~= 0)) then
+            Error("Invalid index for Array: %s", tostring(key))
+        end
+        local T = self.ENTRY_TYPE
+        local off = key * T.SIZE
+        local ret = T:read(self._data, off)
+        if self._node and type(ret) == "table" then
+            ret._node = self._node:offset(off)
+        end
+        return ret
+    end
+    return class[key]
+end
+
+function Array:__newindex(key, val)
+    local class = getmetatable(self)
+    if type(key) == "number" then
+        if not key or (type(key) == "number" and (key >= class.LENGTH or key < 0 or key % 1 ~= 0)) then
+            Error("Invalid index for Array: %s", tostring(key))
+        end
+        local T = class.ENTRY_TYPE
+        return T:write(rawget(self, "_data"), key * T.SIZE, val)
+    end
+    rawset(self, key, val)
+end
+
+function Array:plain()
+    local plain = {}
+    for i = 1, self.LENGTH do
+        plain[i] = self.ENTRY_TYPE.plain(self[i - 1])
+    end
+    return plain
+end
+
+local function arr_opcheck(arr1, arr2)
+    if not (arr1.LENGTH == arr2.LENGTH) then
+        Error("Cannot perform operations with arrays of differing lengths.")
+    end
+    if not (arr1.ENTRY_TYPE == arr2.ENTRY_TYPE) then
+        Error("Cannot perform operations with arrays of differing element types.")
+    end
+end
+
+local array_cache = {}
+function Array:extend(length, entry_type)
+    local key = tostring(length) .. ":" .. tostring(entry_type)
+    if not array_cache[key] then
+        local arr = Class.extend(self)
+        arr.__index = Array.__index
+
+        arr.LENGTH = length
+        arr.ENTRY_TYPE = entry_type
+        arr.SIZE = length * entry_type.SIZE
+        arr.ALIGNMENT = entry_type.ALIGNMENT
+
+        array_cache[key] = arr
+    end
+    return array_cache[key]
+end
+function Primitives.array(length, entry_type) 
     return Array:extend(length, entry_type)
 end
 
+function Array.__add(arr1, arr2)
+    arr_opcheck(arr1, arr2)
+
+    local ret = getmetatable(arr1):new()
+    for i = 0, arr1.LENGTH - 1 do
+        ret[i] = arr1[i] + arr2[i]
+    end
+    return ret
+end
+
+function Array.__mul(arr1, arr2)
+    arr_opcheck(arr1, arr2)
+
+    local ret = arr1[0] * arr2[0]
+    for i = 1, arr1.LENGTH - 1 do
+        ret = ret + (arr1[i] * arr2[i])
+    end
+    return ret
+end
+
+------------------
+-- MATRICES
+------------------
+
+local Matrix = Class:extend()
+
+-- mat[i] returns the i^th row.
+function Matrix:__index(key)
+    local class = getmetatable(self)
+    if type(key) == "number" then
+        if not key or (type(key) == "number" and (key >= class.ROWS or key < 0 or key % 1 ~= 0)) then
+            Error("Invalid index for Array: %s", tostring(key))
+        end
+        local T = class.ENTRY_TYPE
+        local off = key * self.COLS * T.SIZE
+        local ret = Primitives.array(self.COLS, T):read(self._data, off)
+        if self._node and type(ret) == "table" then
+            ret._node = self._node:offset(off)
+        end
+        return ret
+    end
+    return class[key]
+end
+
+-- mat[i] = arr overwites the i^th row with the data in arr.
+function Matrix:__newindex(key, val)
+    local class = getmetatable(self)
+    if type(key) == "number" then
+        if not key or (type(key) == "number" and (key >= class.ROWS or key < 0 or key % 1 ~= 0)) then
+            Error("Invalid index for Array: %s", tostring(key))
+        end
+        local T = class.ENTRY_TYPE
+        return Primitives.array(self.COLS, T):write(rawget(self, "_data"), key * self.COLS * T.SIZE, val)
+    end
+    rawset(self, key, val)
+end
+
+function Matrix:plain()
+    local plain = {}
+    for i = 1, self.ROWS do
+        for j = 1, self.COLS do
+            plain[i][j] = self.ENTRY_TYPE.plain(self[i - 1][j - 1])
+        end
+    end
+    return plain
+end
+
+local matrix_cache = {}
+function Matrix:extend(rows, cols, entry_type)
+    local key = tostring(rows) .. ":" .. tostring(cols) .. ":" .. tostring(entry_type)
+    if not matrix_cache[key] then
+        local mat = Class.extend(self)
+        mat.__index = Matrix.__index
+
+        mat.ROWS = rows
+        mat.COLS = cols
+        mat.ENTRY_TYPE = entry_type
+        mat.SIZE = rows * cols * entry_type.SIZE
+        mat.ALIGNMENT = entry_type.ALIGNMENT
+
+        matrix_cache[key] = mat
+    end
+    return matrix_cache[key]
+end
 function Primitives.matrix(rows, cols, entry_type)
     return Matrix:extend(rows, cols, entry_type)
+end
+
+function Matrix.__add(mat1, mat2)
+    if not (mat1.ROWS == mat2.ROWS and mat1.COLS == mat2.COLS) then
+        Error("Cannot add matrices of incompatible dimensions: %dx%d vs %dx%d", mat1.ROWS, mat1.COLS, mat2.ROWS, mat2.COLS)
+    end
+    if not (mat1.ENTRY_TYPE == mat2.ENTRY_TYPE) then
+        Error("Cannot add matrices of incompatible types.")
+    end
+
+    local ret = getmetatable(mat1):new()
+    for i = 0, mat1.ROWS - 1 do
+        for j = 0, mat1.COLS - 1 do
+            ret[i][j] = mat1[i][j] + mat2[i][j]
+        end
+    end
+    return ret
+end
+
+function Matrix.__mul(mat1, mat2)
+    if not (mat1.COLS == mat2.ROWS) then
+        Error("Cannot multiply matrices of incompatible dimensions: %dx%d vs %dx%d", mat1.ROWS, mat1.COLS, mat2.ROWS, mat2.COLS)
+    end
+    if not (mat1.ENTRY_TYPE == mat2.ENTRY_TYPE) then
+        Error("Cannot multiply matrices of incompatible types.")
+    end
+
+    local ret = Primitives.matrix(mat1.ROWS, mat2.COLS, mat1.ENTRY_TYPE):new()
+    for i = 0, mat1.ROWS - 1 do
+        for j = 0, mat2.COLS - 1 do
+            local val = mat1[i][0] * mat2[0][j]
+            for k = 1, mat1.COLS - 1 do
+                val = val + mat1[i][k] * mat2[k][j]
+            end
+            ret[i][j] = val
+        end
+    end
+    return ret
 end
 
 return Primitives

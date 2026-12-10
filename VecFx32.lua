@@ -10,19 +10,15 @@ local VecFx32 = Mirror:struct({
     fx32, "z",
 })
 
-function VecFx32:blank()
-    return self:new(Data:blank(self.SIZE))
-end
-
 function VecFx32:to_pixels()
     return {
         self.x,
         self.y,
-        self.z
+        self.z,
     }
 end
 function VecFx32:from_pixels(pixels)
-    local ret = self:blank()
+    local ret = self:new()
 
     ret.x = pixels[1]
     ret.y = pixels[2]
@@ -35,14 +31,14 @@ function VecFx32:to_tiles()
     return {
         self.x / 16,
         self.y / 16,
-        self.z / 16
+        self.z / 16,
     }
 end
 function VecFx32:from_tiles(tiles)
     return self:from_pixels({
         tiles[1] * 16,
         tiles[2] * 16,
-        tiles[3] * 16
+        tiles[3] * 16,
     })
 end
 

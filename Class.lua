@@ -47,6 +47,53 @@ function Class:is_instance_of(ancestor)
     return class ~= nil and Class.is_subclass_of(class, ancestor)
 end
 
+function Class.deep_copy(orig, memo)
+    if type(orig) ~= "table" then 
+        return orig
+    end
+
+    memo = memo or {}
+    if memo[orig] then 
+        return memo[orig] 
+    end
+
+    local copy = {}
+    memo[orig] = copy
+    for k, v in pairs(orig) do
+        copy[Class.deep_copy(k, memo)] = Class.deep_copy(v, memo)
+    end
+    
+    return setmetatable(copy, getmetatable(orig))
+end
+
+function Class.deep_compare(a, b, memo)
+    if a == b then 
+        return true 
+    end
+    if type(a) ~= type(b) or type(a) ~= "table" or getmetatable(a) ~= getmetatable(b) then 
+        return false 
+    end
+
+    memo = memo or {}
+    if memo[a] == b then 
+        return true 
+    end
+    memo[a] = b
+
+    for k, v in pairs(a) do
+        if not Class.deep_compare(v, b[k], memo) then 
+            return false 
+        end
+    end
+    for k, v in pairs(b) do
+        if a[k] == nil then 
+            return false 
+        end
+    end
+
+    return true
+end
+
 return {
     Class = Class,
 }

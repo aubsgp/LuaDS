@@ -6,53 +6,28 @@
 -- Ideally, we should be able to auto-generate the dict from a copy/paste of the class's definition, maybe via a python script? I'll think about it.
 
 local Error = require("deps.LuaDS.Error").Error
-local Class = require("deps.LuaDS.Class").Class
-local Data = require("deps.LuaDS.Data").Data
+local D = require("deps.LuaDS.Data")
+local Bytes = D.Bytes
+local Window = D.Window
+local DataClass = require("deps.LuaDS.DataClass").DataClass
+local MemNode = require("deps.LuaDS.MemNode").MemNode
 local OrderedTable = require("deps.LuaDS.DataStructures").OrderedTable
 
-local Mirror = Class:extend()
-
-function Mirror:write_to_memory(addr)
-    if not addr then
-        if not self._node then
-            Error("Attempt to write to memory without an address.")
-        end
-
-        addr = self._node:get_address()
-        if not addr then
-            return false
-        end
-    end
-
-    self._data:write_to_memory(addr)
-    return true
-end
-
-function Mirror:read(data, offset)
-    return self:new(data:slice(offset, offset + self.SIZE))
-end
-
-function Mirror:write(data, offset, val)
-    data:writebyterange(offset, val._data:readbyterange(0, self.SIZE))
-end
-
-function Mirror:plain()
-    local plain = OrderedTable:new()
-    for k, v in self._address_dict:_pairs() do
-        plain[k] = v[2].plain(self[k])
-    end
-    return plain
-end
+-- Maybe TODO: create a "LightweightMirror" class which doesn't hold a Data snapshot, and instead directly interfaces with game memory? Mainly data snapshots are needed for encrypted or unchanging classes.
+local Mirror = DataClass:extend()
 
 function Mirror:__index(key)
     local class = getmetatable(self)
     local var_data = class._address_dict:_get(key)
     if var_data then
         local data = rawget(self, "_data")
-        return var_data[2]:read(data, var_data[1])
-    else
-        return class[key]
+        local ret = var_data[2]:read(data, var_data[1])
+        if self._node and type(ret) == "table" then
+            ret._node = self._node:offset(var_data[1])
+        end
+        return ret
     end
+    return class[key]
 end
 
 function Mirror:__newindex(key, val)
@@ -66,18 +41,43 @@ function Mirror:__newindex(key, val)
     end
 end
 
-function Mirror:init(data)
-    if not data or not data.is_instance_of or not data:is_instance_of(Data) then
-        Error("Attempted to instantiate mirror class without a data table.")
+function Mirror:write_to_memory(addr, field)
+    if type(addr) == "string" then
+        field = addr
+        addr = nil
     end
-    self._data = data
+
+    if not addr then
+        if not self._node then
+            Error("Attempt to write to memory without an address.")
+        end
+
+        addr = self._node:get_address()
+        if not addr then
+            return false
+        end
+    end
+    
+    if not field then
+        self._data:write_to_memory(addr)
+        return true
+    end
+
+    local var_data = self._address_dict:_get(field)
+    if not var_data then
+        return false
+    end
+
+    local data = self._data:slice(var_data[1], var_data[1] + var_data[2].SIZE)
+    data:write_to_memory(addr + var_data[1])
+    return true
 end
 
-function Mirror:offset_of(var) -- for readability.
-    return self._address_dict:_get(var)[1]
-end
-
-function Mirror:update(addr)
+function Mirror:update_from_memory(addr, field)
+    if type(addr) == "string" then
+        field = addr
+        addr = nil
+    end
     if not addr then 
         if not self._node then
             Error("Cannot update without an address.")
@@ -89,35 +89,56 @@ function Mirror:update(addr)
         end
     end
 
-    -- Copy the data rather than copying the reference to preserve links to sub-data of class fields, if we happen to be using any.
-    local new_raw = memory.readbyterange(addr, self.SIZE)
-    if new_raw then
-        self._data:writebyterange(0, new_raw)
-    end
-end
+    local offset = 0
+    local size = self.SIZE
+    if field then
+        local var_data = self._address_dict:_get(field)
+        if not var_data then
+            return false
+        end
 
-function Mirror:from_node(mem_node)
-    local addr = mem_node:get_address()
-    if not addr then
+        offset = var_data[1]
+        size = var_data[2].SIZE
+    end
+
+    local new_raw = memory.readbyterange(addr + offset, size)
+    if not new_raw then
         return false
     end
-
-    local instance = self:new(Data:new(memory.readbyterange(addr, self.SIZE)))
-    if not instance then
-        return false
-    end
-
-    instance._node = mem_node
-    return instance
+    
+    self._data:writebyterange(offset, new_raw)
+    return true
 end
 
-function Mirror:from_addr(addr)
-    local instance = self:new(Data:new(memory.readbyterange(addr, self.SIZE)))
-    return instance
+function Mirror:plain()
+    local plain = OrderedTable:new()
+    for k, v in self._address_dict:_pairs() do
+        plain[k] = v[2].plain(self[k])
+    end
+    return plain
+end
+
+function Mirror:offset_of(var) -- for readability.
+    local var_data = self._address_dict:_get(var)
+    if not var_data then
+        return false
+    end
+    return self._address_dict:_get(var)[1]
+end
+
+function Mirror:node_of(var)
+    if not self._node then
+        return false
+    end
+    local off = self:offset_of(var)
+    if not off then
+        return false
+    end
+    return self._node:offset(off)
 end
 
 function Mirror:extend(ordered_dict)
-    local NewClass = Class.extend(self)
+    local NewClass = DataClass.extend(self)
     NewClass.__index = Mirror.__index
 
     if not ordered_dict or not ordered_dict:is_instance_of(OrderedTable) then

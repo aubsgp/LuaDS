@@ -3,7 +3,6 @@
 -- If multiple "parent" nodes exist, the node will return nil if the addresses of the parents do not resolve to the same value. This is to more robustly detect corruption and unstable memory.
 
 local Class = require("deps.LuaDS.Class").Class
-local Data = require("deps.LuaDS.Data").Data
 local Queue = require("deps.LuaDS.DataStructures").Queue
 
 local MemNode = Class:extend()
@@ -197,13 +196,19 @@ function MemNode:get_address()
     return MemNode.cache[self]
 end
 
-function MemNode:read(offset, size)
+function MemNode:read(offset, length)
     local addr = self:get_address()
     if not addr then
         return false
     end
-    local data = Data:new(memory.readbyterange(addr + offset, size))
-    return data:read(0, size)
+
+    local bytes = memory.readbyterange(addr, length)
+    local ret = 0
+    for i = length, 1, -1 do
+        ret = ret * 0x100
+        ret = ret + bytes[addr + i]
+    end
+    return ret
 end
 
 function MemNode:readbyterange(offset, size)
@@ -218,14 +223,22 @@ function MemNode:readbyterange(offset, size)
     return memory.readbyterange(addr + offset, size)
 end
 
-function MemNode:write(offset, size, val)
+function MemNode:write(offset, length, val)
     local addr = self:get_address()
     if not addr then
         return false
     end
-    local data = Data:blank(size)
-    data:write(0, size, val)
-    return data:write_to_memory(addr + offset, 0, size)
+
+    if not val then
+        val = length
+        length = offset
+        offset = 0
+    end
+
+    for i = 1, length do
+        memory.writebyte(addr + offset + i - 1, val % 0x100)
+        val = math.floor(val / 0x100)
+    end
 end
 
 function MemNode:writebyterange(offset, bytes)
