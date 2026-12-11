@@ -5,13 +5,13 @@
 -- The static dict serves as the blueprint for how we access and modify the mirror's variables. 
 -- Ideally, we should be able to auto-generate the dict from a copy/paste of the class's definition, maybe via a python script? I'll think about it.
 
-local Error = require("deps.LuaDS.Error").Error
-local D = require("deps.LuaDS.Data")
+local Error = require("LuaDS.Error").Error
+local D = require("LuaDS.Data")
 local Bytes = D.Bytes
 local Window = D.Window
-local DataClass = require("deps.LuaDS.DataClass").DataClass
-local MemNode = require("deps.LuaDS.MemNode").MemNode
-local OrderedTable = require("deps.LuaDS.DataStructures").OrderedTable
+local DataClass = require("LuaDS.DataClass").DataClass
+local MemNode = require("LuaDS.MemNode").MemNode
+local OrderedTable = require("LuaDS.DataStructures").OrderedTable
 
 -- Maybe TODO: create a "LightweightMirror" class which doesn't hold a Data snapshot, and instead directly interfaces with game memory? Mainly data snapshots are needed for encrypted or unchanging classes.
 local Mirror = DataClass:extend()

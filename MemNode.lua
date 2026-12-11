@@ -2,8 +2,8 @@
 -- OOP wrapper for dynamic memory address pointer chasing. Each address is a node, and each node has at least one edge relating it to at least one other node. 
 -- If multiple "parent" nodes exist, the node will return nil if the addresses of the parents do not resolve to the same value. This is to more robustly detect corruption and unstable memory.
 
-local Class = require("deps.LuaDS.Class").Class
-local Queue = require("deps.LuaDS.DataStructures").Queue
+local Class = require("LuaDS.Class").Class
+local Queue = require("LuaDS.DataStructures").Queue
 
 local MemNode = Class:extend()
 MemNode.cache = {}
@@ -202,7 +202,7 @@ function MemNode:read(offset, length)
         return false
     end
 
-    local bytes = memory.readbyterange(addr, length)
+    local bytes = memory.readbyterange(addr + offset, length)
     local ret = 0
     for i = length, 1, -1 do
         ret = ret * 0x100

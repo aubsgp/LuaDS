@@ -1,5 +1,5 @@
-local DataClass = require("DataClass")
-local Error = require("Error")
+local DataClass = require("LuaDS.DataClass")
+local Error = require("LuaDS.Error")
 
 local Primitives = {}
 
@@ -388,7 +388,7 @@ function Matrix.__mul(mat1, mat2)
         for j = 0, mat2.COLS - 1 do
             local val = mat1[i][0] * mat2[0][j]
             for k = 1, mat1.COLS - 1 do
-                val = val + mat1[i][k] * mat2[k][j]
+                val = val + (mat1[i][k] * mat2[k][j])
             end
             ret[i][j] = val
         end

@@ -1,35 +1,8 @@
 -- OOP wrapper for slurped in data processing. Allows definition of some basic functions and removes the need to handle 1-indexing math.
 
-local Error = require("deps.LuaDS.Error").Error
-local Class = require("deps.LuaDS.Class").Class
-local MemNode = require("deps.LuaDS.MemNode").MemNode
-
-local Data = Class:extend()
-
-function Data:len()
-    return self.end_addr - self.start_addr
-end
-
-function Data:access_check(addr, length)
-    if (addr < 0 or addr + length > self.end_addr - self.start_addr) then
-        Error("Out-of-context error in Data handling: addr=%d, length=%d, window size=%d", addr, length, self.end_addr - self.start_addr)
-    end
-end
-
-function Data:write_to_memory(addr, write_start, write_end)
-    write_start = write_start or 0
-    write_end = write_end or self.end_addr - self.start_addr
-    local length = write_end - write_start
-    local length_dwords = math.floor(length/4)
-    for i = 1, length_dwords do
-        local offset = (i-1)*4
-        memory.writedword(addr + offset, self:read(write_start + offset, 4))
-    end
-    for i = length_dwords*4, length - 1 do
-        memory.writebyte(addr + i, self:read(write_start + i, 1))
-    end
-    return true
-end
+local Error = require("LuaDS.Error").Error
+local Class = require("LuaDS.Class").Class
+local MemNode = require("LuaDS.MemNode").MemNode
 
 ------------------
 -- BYTES: Typically used for a snapshot of game data, but offers broad tools in general for byte-oriented data manipulation.
@@ -67,15 +40,10 @@ function Bytes:blank(size)
 end
 
 function Bytes:slice(start_addr, end_addr)
-    if start_addr > end_addr or end_addr > self.end_addr - self.start_addr then
-        Error("Error in Bytes:slice: start=%d, end=%d, window size=%d", start_addr, end_addr, self.end_addr - self.start_addr)
-    end
-
     return self:new(self.raw, self.start_addr + start_addr, self.start_addr + end_addr)
 end
 
 function Bytes:read(addr, length)
-    self:access_check(addr, length)
     local ret = 0
     for i = length, 1, -1 do
         ret = ret * 0x100
@@ -84,12 +52,6 @@ function Bytes:read(addr, length)
     return ret
 end
 function Bytes:readbyterange(addr, length) -- Length is number of bytes. Returns a 1-indexed table of the bytes in the range. Included more for completeness than any actual utility.    if (addr + length > self.end_addr - self.start_addr) then
-    if not addr and not length then
-        addr = 0
-        length = self.end_addr - self.start_addr
-    end
-
-    self:access_check(addr, length)
     local ret = {}
     for i = 1, length do
         ret[i] = self.raw[self.start_addr + addr + i]
@@ -98,14 +60,12 @@ function Bytes:readbyterange(addr, length) -- Length is number of bytes. Returns
 end
 
 function Bytes:write(addr, length, val)
-    self:access_check(addr, length)
     for i = 1, length do
         self.raw[self.start_addr + addr + i] = val % 0x100
         val = math.floor(val / 0x100)
     end
 end
 function Bytes:writebyterange(addr, byte_table)
-    self:access_check(addr, #byte_table)
     for i, val in ipairs(byte_table) do
         self.raw[self.start_addr + addr + i] = val
     end
@@ -127,7 +87,12 @@ local Window = Data:extend()
 
 function Window:init(memnode, start_addr, end_addr)
     if not end_addr then
-        Error("Window:new() requires window bounds.")
+        if start_addr then
+            end_addr = start_addr
+            start_addr = 0
+        else
+            Error("Window:new() requires window bounds.")
+        end
     end
     if start_addr < 0 or end_addr > 0x400000 then
         Error("Error in Window:new(): start=%d, end=%d", start_addr, end_addr)
@@ -145,33 +110,96 @@ function Window:init(memnode, start_addr, end_addr)
 end
 
 function Window:slice(start_addr, end_addr)
-    if start_addr > end_addr or end_addr > self.end_addr - self.start_addr then
-        Error("Error in Window:slice: start=%d, end=%d, window size=%d", start_addr, end_addr, self.end_addr - self.start_addr)
-    end
-
     return self:new(self._node, self.start_addr + start_addr, self.start_addr + end_addr)
 end
 
 function Window:read(addr, length)
-    self:access_check(addr, length)
-    return self._node:read(addr, length)
+    return self._node:read(self.start_addr + addr, length)
 end
 function Window:readbyterange(addr, length) -- Length is number of bytes. Returns a 1-indexed table of the bytes in the range. Included more for completeness than any actual utility.    if (addr + length > self.end_addr - self.start_addr) then
+    return self._node:readbyterange(self.start_addr + addr, length)
+end
+
+function Window:write(addr, length, val)
+    self._node:write(self.start_addr + addr, length, val)
+end
+function Window:writebyterange(addr, bytes)
+    self._node:writebyterange(self.start_addr + addr, bytes)
+end
+
+------------------
+-- DATA: An abstraction of both Window and Bytes which allows accessors to remain agnostic about what they're accessing.
+------------------
+
+local Data = Class:extend()
+
+function Data:len()
+    return self.raw.end_addr - self.raw.start_addr
+end
+
+function Data:access_check(addr, length)
+    if (addr < 0 or addr + length > self:len()) then
+        Error("Out-of-context error in Data handling: addr=%d, length=%d, window size=%d", addr, length, self.end_addr - self.start_addr)
+    end
+end
+
+function Data:init(raw)
+    self.raw = raw
+    return self
+end
+
+function Data:bytes(bytes, start_addr, end_addr)
+    return self:new(Bytes:new(bytes, start_addr, end_addr))
+end
+
+function Data:window(memnode, start_addr, end_addr)
+    return self:new(Window:new(memnode, start_addr, end_addr))
+end
+
+function Data:slice(start_addr, end_addr)
+    if start_addr > end_addr or end_addr > self.end_addr - self.start_addr then
+        Error("Error in Data:slice: start=%d, end=%d, window size=%d", start_addr, end_addr, self.end_addr - self.start_addr)
+    end
+
+    return self:new(self.raw:slice(start_addr, end_addr))
+end
+
+function Data:read(addr, length)
+    self:access_check(addr, length)
+    return self:read()
+end
+function Data:readbyterange(addr, length) -- Length is number of bytes. Returns a 1-indexed table of the bytes in the range. Included more for completeness than any actual utility.    if (addr + length > self.end_addr - self.start_addr) then
     if not addr and not length then
         addr = 0
         length = self.end_addr - self.start_addr
     end
     self:access_check(addr, length)
-    return self._node:readbyterange(addr, length)
+
+    return self.raw:readbyterange(addr, length)
 end
 
-function Window:write(addr, length, val)
+function Data:write(addr, length, val)
     self:access_check(addr, length)
-    self._node:write(addr, length, val)
+    return self.raw:write(addr, length, val)
 end
-function Window:writebyterange(addr, bytes)
+function Data:writebyterange(addr, bytes)
     self:access_check(addr, #bytes)
-    self._node:writebyterange(addr, bytes)
+    self.raw:writebyterange(addr, bytes)
+end
+
+function Data:write_to_memory(addr, write_start, write_end)
+    write_start = write_start or 0
+    write_end = write_end or self.end_addr - self.start_addr
+    local length = write_end - write_start
+    local length_dwords = math.floor(length/4)
+    for i = 1, length_dwords do
+        local offset = (i-1)*4
+        memory.writedword(addr + offset, self:read(write_start + offset, 4))
+    end
+    for i = length_dwords*4, length - 1 do
+        memory.writebyte(addr + i, self:read(write_start + i, 1))
+    end
+    return true
 end
 
 return {

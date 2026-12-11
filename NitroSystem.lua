@@ -1,8 +1,8 @@
 
 
-local Mirror = require("deps.LuaDS.Mirror").Mirror
-local VecFx32 = require("deps.LuaDS.VecFx32").VecFx32
-local T = require("deps.LuaDS.Primitives")
+local Mirror = require("LuaDS.Mirror").Mirror
+local VecFx32 = require("LuaDS.VecFx32").VecFx32
+local T = require("LuaDS.Primitives")
 local u8, u16, u32, s8, s16, s32, fx32, BOOL, array, matrix, bits, union = T.u8, T.u16, T.u32, T.s8, T.s16, T.s32, T.fx32, T.BOOL, T.array, T.matrix, T.bits, T.union
 local ptr = u32
 local int = s32

@@ -6,8 +6,10 @@ local function stringify(raw)
     end) .. '\"'
 end
 
+local JSON = {}
+
 -- JSON-formatted string containing all accessible fields of the ordered or integer-indexed table. Minified by default.
-local function to_JSON(plain, indent)
+function JSON.to_JSON(plain, indent)
     local indented = (indent and string.rep("    ", indent)) or ""
     local more_indented = (indent and (indented .. "    ")) or ""
     local colon = (indent and ": ") or ":"
@@ -44,4 +46,8 @@ local function to_JSON(plain, indent)
     end
 end
 
-return to_JSON
+function JSON.to_table(json)
+    
+end
+
+return JSON

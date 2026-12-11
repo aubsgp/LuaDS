@@ -1,5 +1,5 @@
 
-local Class = require("deps.LuaDS.Class").Class
+local Class = require("LuaDS.Class").Class
 
 ------------------
 -- QUEUES

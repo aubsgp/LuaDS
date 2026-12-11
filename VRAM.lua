@@ -1,5 +1,5 @@
-local Error = require("deps.LuaDS.Error").Error
-local Data = require("deps.LuaDS.Data").Data
+local Error = require("LuaDS.Error").Error
+local Data = require("LuaDS.Data").Data
 
 -- Emulated VRAM behavior to make manipulation of the game's VRAM as painless as possible.
 local VRAM = {
